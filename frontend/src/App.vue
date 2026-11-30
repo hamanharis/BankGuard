@@ -1,6 +1,9 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { authState, logout as apiLogout } from './services/api.js'
+import Navbar from './components/Navbar.vue'
+import Sidebar from './components/Sidebar.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -10,10 +13,14 @@ const title = computed(
   () => ({ '/dashboard': 'Dashboard', '/simulator': 'Simulator Transaksi' })[route.path] || ''
 )
 
-function logout() {
-  // SEMENTARA (FE-02): belum memanggil API.
-  // Di FE-04 diganti dengan POST /api/logout + token CSRF.
-  router.push('/login')
+async function logout() {
+  try {
+    await apiLogout()
+  } catch (err) {
+    // Sesi tetap direset di frontend
+  } finally {
+    router.push('/login')
+  }
 }
 </script>
 
@@ -21,34 +28,14 @@ function logout() {
   <router-view v-if="isLogin" />
 
   <div v-else class="shell">
-    <aside class="sidebar">
-      <div class="brand">
-        <div class="logo">B</div>
-        <span class="brand-name">BankGuard</span>
-      </div>
-
-      <router-link to="/dashboard" class="nav-item">
-        <span class="nav-ico">▦</span><span class="nav-text">Dashboard</span>
-      </router-link>
-      <router-link to="/simulator" class="nav-item">
-        <span class="nav-ico">⇄</span><span class="nav-text">Simulator</span>
-      </router-link>
-
-      <div class="spacer"></div>
-
-      <button type="button" class="nav-item nav-btn" @click="logout">
-        <span class="nav-ico">⎋</span><span class="nav-text">Logout</span>
-      </button>
-    </aside>
+    <Sidebar @logout="logout" />
 
     <main class="main">
-      <header class="topbar">
-        <h1 class="h4 mb-0 fw-bold">{{ title }}</h1>
-        <div class="user-chip">
-          <span class="avatar">P</span>
-          <span class="user-name">Petugas</span>
-        </div>
-      </header>
+      <Navbar
+        :title="title"
+        :instance-name="authState.instanceName"
+        :username="authState.username"
+      />
       <router-view />
     </main>
   </div>

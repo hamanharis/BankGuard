@@ -1,22 +1,33 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { login } from '../services/api.js'
 
 const router = useRouter()
 const username = ref('')
 const password = ref('')
 const error = ref('')
+const loading = ref(false)
 const showPassword = ref(false)
 
-function submit() {
+async function submit() {
   error.value = ''
-  if (!username.value.trim() || !password.value) {
+  const u = username.value.trim()
+  const p = password.value
+  if (!u || !p) {
     error.value = 'Username dan password wajib diisi.'
     return
   }
-  // SEMENTARA (FE-02): belum memanggil API.
-  // Di FE-04 diganti dengan POST /api/login + header X-CSRF-Token.
-  router.push('/dashboard')
+
+  loading.value = true
+  try {
+    await login(u, p)
+    router.push('/dashboard')
+  } catch (err) {
+    error.value = err.message || 'Gagal masuk. Periksa kembali username dan password.'
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 
@@ -78,7 +89,9 @@ function submit() {
 
         <div v-if="error" class="alert alert-danger py-2" role="alert">{{ error }}</div>
 
-        <button type="submit" class="btn-login">Masuk</button>
+        <button type="submit" class="btn-login" :disabled="loading">
+          {{ loading ? 'Memproses...' : 'Masuk' }}
+        </button>
 
         <p class="demo-note">
           Aplikasi demo. Semua data transaksi bersifat fiktif.

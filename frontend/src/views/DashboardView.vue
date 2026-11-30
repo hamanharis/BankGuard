@@ -1,29 +1,45 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { api, authState } from '../services/api.js'
 
-// DATA MOCK (contoh sementara, bukan hasil pengujian).
-// Bentuknya mengikuti contracts.md. Di FE-04 diganti dengan GET /api/transactions.
 const data = ref({
-  instance_name: 'BankGuard-01',
-  total: 6,
-  high_count: 2,
-  medium_count: 1,
-  low_count: 3,
-  transactions: [
-    { id: '1', created_at: '2026-11-29T10:05:00Z', user_id: 'USER-001', amount: 10000000, score: 75, level: 'TINGGI', reasons: ['Rekening tujuan baru', 'Nominal tidak biasa'] },
-    { id: '2', created_at: '2026-11-29T09:52:00Z', user_id: 'USER-002', amount: 8000000, score: 100, level: 'TINGGI', reasons: ['Rekening tujuan baru', 'Nominal tidak biasa', 'Frekuensi tinggi'] },
-    { id: '3', created_at: '2026-11-29T09:40:00Z', user_id: 'USER-003', amount: 2500000, score: 40, level: 'SEDANG', reasons: ['Rekening tujuan baru'] },
-    { id: '4', created_at: '2026-11-29T09:10:00Z', user_id: 'USER-004', amount: 300000, score: 0, level: 'RENDAH', reasons: [] },
-    { id: '5', created_at: '2026-11-29T08:55:00Z', user_id: 'USER-005', amount: 450000, score: 25, level: 'RENDAH', reasons: ['Frekuensi tinggi'] },
-    { id: '6', created_at: '2026-11-29T08:30:00Z', user_id: 'USER-006', amount: 1800000, score: 35, level: 'RENDAH', reasons: ['Nominal tidak biasa'] },
-  ],
+  instance_name: authState.instanceName || 'BankGuard-01',
+  total: 0,
+  high_count: 0,
+  medium_count: 0,
+  low_count: 0,
+  transactions: [],
 })
 
+const loading = ref(true)
+const error = ref('')
 const filter = ref('SEMUA')
 
 const rupiah = (n) => 'Rp' + Number(n).toLocaleString('id-ID')
-const waktu = (iso) =>
-  new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+const waktu = (iso) => {
+  try {
+    return new Date(iso).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return iso
+  }
+}
+
+async function loadTransactions() {
+  loading.value = true
+  error.value = ''
+  try {
+    const res = await api('/api/transactions')
+    data.value = res
+  } catch (err) {
+    error.value = err.message || 'Gagal memuat transaksi dari server.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadTransactions()
+})
 
 const bars = computed(() => {
   const list = [
@@ -42,7 +58,7 @@ const avgScore = computed(() => {
 })
 const topReasons = computed(() => {
   const count = {}
-  data.value.transactions.forEach((t) => t.reasons.forEach((r) => { count[r] = (count[r] || 0) + 1 }))
+  data.value.transactions.forEach((t) => (t.reasons || []).forEach((r) => { count[r] = (count[r] || 0) + 1 }))
   return Object.entries(count).sort((a, b) => b[1] - a[1])
 })
 const shown = computed(() =>
@@ -52,6 +68,11 @@ const shown = computed(() =>
 
 <template>
   <div>
+    <div v-if="error" class="alert alert-danger d-flex justify-content-between align-items-center mb-3" role="alert">
+      <span>{{ error }}</span>
+      <button class="btn btn-sm btn-outline-danger" @click="loadTransactions">Muat ulang</button>
+    </div>
+
     <!-- kartu angka -->
     <div class="row g-3 mb-3">
       <div class="col-6 col-lg-3">
@@ -140,7 +161,10 @@ const shown = computed(() =>
         </select>
       </div>
 
-      <div v-if="shown.length === 0" class="text-center muted py-4">
+      <div v-if="loading" class="text-center muted py-4">
+        Memuat data transaksi dari server...
+      </div>
+      <div v-else-if="shown.length === 0" class="text-center muted py-4">
         Tidak ada transaksi pada kategori ini.
       </div>
 

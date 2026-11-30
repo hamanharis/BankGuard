@@ -1,2 +1,26 @@
-/* TODO tim frontend: sesuaikan tema BankGuard. */
-body { background: #f4f7fb; }
+/**
+ * Tema dan Utilitas Global BankGuard
+ */
+:root {
+  --bg-primary: #5b6cff;
+  --bg-primary-hover: #4a5bf0;
+  --bg-surface: #f6f7fd;
+  --bg-ink: #1f2540;
+  --bg-muted: #8a91a8;
+  --bg-high: #e5484d;
+  --bg-mid: #b7791f;
+  --bg-low: #1f9d6b;
+}
+
+body {
+  background-color: var(--bg-surface);
+  color: var(--bg-ink);
+  font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+}
+
+/* Transisi halus */
+a, button {
+  transition: all 0.2s ease-in-out;
+}

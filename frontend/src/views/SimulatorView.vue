@@ -1,5 +1,6 @@
 <script setup>
 import { ref } from 'vue'
+import { api, authState } from '../services/api.js'
 
 const form = ref({
   user_id: '',
@@ -10,7 +11,7 @@ const form = ref({
 })
 const errors = ref([])
 const result = ref(null)
-const instanceName = ref('BankGuard-01') // mock; asli dari respons API (instance_name)
+const loading = ref(false)
 
 const rupiah = (n) => 'Rp' + Number(n).toLocaleString('id-ID')
 
@@ -27,23 +28,33 @@ function validate() {
   return e
 }
 
-// TEMPORARY MOCK — hanya agar tampilan bisa dicoba sebelum backend siap.
-// Skor resmi dihitung Flask. Di FE-04 HAPUS fungsi ini dan ganti dengan
-// POST /api/transactions (respons: transaction.score / level / reasons).
-function mockAnalyze(f) {
-  let score = 0
-  const reasons = []
-  if (f.destination_new) { score += 40; reasons.push('Rekening tujuan baru') }
-  if (f.amount > 3 * f.historical_average) { score += 35; reasons.push('Nominal tidak biasa') }
-  if (f.transfers_10min > 3) { score += 25; reasons.push('Frekuensi tinggi') }
-  const level = score >= 60 ? 'TINGGI' : score >= 40 ? 'SEDANG' : 'RENDAH'
-  return { ...f, user_id: String(f.user_id).trim(), score, level, reasons }
-}
-
-function submit() {
+async function submit() {
   errors.value = validate()
-  if (errors.value.length) { result.value = null; return }
-  result.value = mockAnalyze(form.value)
+  if (errors.value.length) {
+    result.value = null
+    return
+  }
+
+  loading.value = true
+  try {
+    const payload = {
+      user_id: String(form.value.user_id).trim(),
+      amount: form.value.amount,
+      historical_average: form.value.historical_average,
+      destination_new: Boolean(form.value.destination_new),
+      transfers_10min: form.value.transfers_10min,
+    }
+    const data = await api('/api/transactions', {
+      method: 'POST',
+      body: payload,
+    })
+    result.value = data.transaction
+  } catch (err) {
+    errors.value = [err.message || 'Gagal menganalisis transaksi.']
+    result.value = null
+  } finally {
+    loading.value = false
+  }
 }
 
 function reset() {
@@ -100,7 +111,9 @@ function isiContoh() {
           </div>
 
           <div class="d-flex gap-2">
-            <button type="submit" class="btn btn-brand flex-grow-1">Analisis transaksi</button>
+            <button type="submit" class="btn btn-brand flex-grow-1" :disabled="loading">
+              {{ loading ? 'Menganalisis...' : 'Analisis transaksi' }}
+            </button>
             <button type="button" class="btn btn-light" style="border-radius: 14px" @click="reset">Reset</button>
           </div>
         </form>
@@ -119,7 +132,7 @@ function isiContoh() {
           <div class="small opacity-75">Skor risiko</div>
           <div class="score">{{ result.score }}<span class="fs-5 opacity-75"> / 100</span></div>
           <span class="level-pill">{{ result.level }}</span>
-          <div class="small opacity-75 mt-3">Dianalisis oleh {{ instanceName }}</div>
+          <div class="small opacity-75 mt-3">Dianalisis oleh {{ authState.instanceName }}</div>
         </div>
 
         <div class="bg-card mt-3">
